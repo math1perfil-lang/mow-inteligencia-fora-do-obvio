@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ClientSolutionReleasePanel } from "@/components/method-factory/ClientSolutionReleasePanel";
+import { SourceCatalogImportPanel } from "@/components/method-factory/SourceCatalogImportPanel";
 import {
   recordSourceRightsReview,
   searchSourceRightsForReview,
@@ -595,9 +596,11 @@ function MethodDraftPanel({
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
           A ação de pesquisa acima continua automaticamente com esta síntese para a dor selecionada.
-          O servidor consulta o catálogo privado, revalida os direitos e extrai apenas texto
-          autorizado. Metadados OpenAlex não são enviados ao modelo. Briefing e consultas privadas
-          não são enviados aos provedores externos. O rascunho exige revisão humana.
+          O servidor consulta o acervo privado de fontes e usa o texto completo guardado das obras
+          mais ligadas à dor. Por decisão do owner, os direitos não são revisados obra a obra: a
+          licença declarada fica registrada junto de cada evidência. Metadados OpenAlex não são
+          enviados ao modelo. Briefing e consultas privadas não são enviados aos provedores
+          externos. O rascunho exige revisão humana.
         </p>
       </div>
       <div className="space-y-3">
@@ -944,7 +947,7 @@ export function OpenAlexDiscoveryPage({ initialBriefId = "" }: { initialBriefId?
           setDraftResult(generated);
           setDraftNotice(
             generated.persisted
-              ? `Rascunho gerado com ${generated.evidenceStats.found} extrato(s) autorizado(s) e salvo para revisão interna; ainda não aprovado.`
+              ? `Rascunho gerado com ${generated.evidenceStats.found} texto(s) do acervo e salvo para revisão interna; ainda não aprovado.`
               : generated.persistenceFailed
                 ? "O rascunho foi gerado nesta sessão, mas houve falha ao salvá-lo para revisão interna."
                 : "O rascunho foi gerado nesta sessão, mas a persistência ainda não está instalada. Não foi aprovado.",
@@ -1323,6 +1326,7 @@ export function OpenAlexDiscoveryPage({ initialBriefId = "" }: { initialBriefId?
       </section>
 
       <SourceRightsReviewPanel key={`${access.userId}:${access.version}`} />
+      <SourceCatalogImportPanel key={`catalog:${access.userId}:${access.version}`} />
       <MethodDraftPanel
         key={`${access.userId}:${access.version}:${initialBriefId}`}
         briefId={draft.sourceBriefId}

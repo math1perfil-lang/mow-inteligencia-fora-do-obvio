@@ -2,7 +2,7 @@ import { createMiddleware, createServerFn } from "@tanstack/react-start";
 import { setResponseHeaders } from "@tanstack/react-start/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import type { Database } from "@/integrations/supabase/types";
+import type { Database, Json } from "@/integrations/supabase/types";
 import { getSupabase } from "@/lib/supabase";
 import { z } from "zod";
 import { toOpenAlexFailureToken } from "./openalex-error-messages";
@@ -13,15 +13,15 @@ import {
   createOpenAlexDiscoveryService,
 } from "./server/openalex-discovery-service";
 import { OpenAlexClient } from "./server/openalex-client";
+import { PROBLEM_DOMAINS } from "@/lib/method-factory/brief-schema";
+import { importSourceCatalog, type FetchedText } from "./server/source-catalog-importer";
 import { ConfiguredSourceSearchClient } from "./server/configured-source-search-client";
 import { generateMethodDraft } from "./server/method-draft-service";
-import { retrieveAuthorizedMethodEvidence } from "./server/method-draft-evidence-retrieval";
 import {
   buildMethodDraftBriefFromReview,
   buildMethodDraftCatalogQueries,
   generateMethodDraftInputSchema,
 } from "./server/method-draft-workflow";
-import { sourceRightsReviewSnapshotSchema } from "./server/source-rights-policy";
 import {
   recordedSourceRightsReviewSchema,
   sourceRightsReviewSubmissionSchema,
@@ -383,6 +383,12 @@ export const searchOpenAlexForRun = createServerFn({ method: "POST" })
     }
   });
 
+/** Palavras relevantes da busca ligadas por "or", para o acervo ranquear em vez de exigir todas. */
+function toCatalogSearchTerms(query: string): string {
+  const words = [...new Set(query.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) ?? [])].slice(0, 8);
+  return words.length > 0 ? words.join(" or ") : query;
+}
+
 export const generateMethodDraftForBrief = createServerFn({ method: "POST" })
   .middleware(protectedGkiMiddleware)
   .validator((input: unknown) => generateMethodDraftInputSchema.parse(input))
@@ -393,70 +399,68 @@ export const generateMethodDraftForBrief = createServerFn({ method: "POST" })
     try {
       const briefValue = await loadBriefReview(rpc, data.briefId);
       const brief = buildMethodDraftBriefFromReview(briefValue, data.painIndex);
-      const catalogQueries = buildMethodDraftCatalogQueries(briefValue, data.painIndex);
+      const catalogQueries = buildMethodDraftCatalogQueries(briefValue, data.painIndex).map(
+        toCatalogSearchTerms,
+      );
       const catalogResults = await Promise.all(
         catalogQueries.map((query) =>
-          rpc.rpc("gki_search_source_rights_reviews_v1", { p_search: query, p_limit: 50 }),
+          rpc.rpc("gki_search_source_catalog_v1", { p_search: query, p_limit: 25 }),
         ),
       );
       if (catalogResults.some(({ error, data: rows }) => error || !Array.isArray(rows))) {
         throw new Error("METHOD_DRAFT_CATALOG_UNAVAILABLE");
       }
-      const catalogRows = new Map<string, unknown>();
+      // Fontes do acervo com texto completo guardado, sem repetir, na ordem de relevância.
+      const withText = new Map<string, { title: string; fallbackUrl: string | null }>();
       for (const { data: rows } of catalogResults) {
         for (const row of rows as unknown[]) {
           const record = recordOf(row);
           const sourceId = record?.["source_id"];
-          if (typeof sourceId === "string" && !catalogRows.has(sourceId)) {
-            catalogRows.set(sourceId, row);
+          if (
+            typeof sourceId === "string" &&
+            record?.["has_full_text"] === true &&
+            !withText.has(sourceId)
+          ) {
+            withText.set(sourceId, {
+              title: typeof record["title"] === "string" ? record["title"] : "",
+              fallbackUrl:
+                typeof record["open_access_url"] === "string" ? record["open_access_url"] : null,
+            });
           }
         }
       }
-      const retrieval = await retrieveAuthorizedMethodEvidence(
-        [...catalogRows.values()].slice(0, 50),
-      );
-      if (retrieval.evidence.length === 0) throw new Error("METHOD_DRAFT_NO_AUTHORIZED_TEXT");
-      const evidence = await Promise.all(
-        retrieval.evidence.map(async (item) => {
-          const { data: latestRows, error } = await rpc.rpc("gki_search_source_rights_reviews_v1", {
-            p_search: item.title.slice(0, 100),
-            p_limit: 50,
+      const evidenceCandidates = await Promise.all(
+        [...withText.entries()].slice(0, 6).map(async ([sourceId, meta]) => {
+          const { data: textRows, error } = await rpc.rpc("gki_get_source_text_v1", {
+            p_source_id: sourceId,
           });
-          if (error || !Array.isArray(latestRows))
-            throw new Error("METHOD_DRAFT_RIGHTS_RECHECK_FAILED");
-          const matches = latestRows.filter((row) => {
-            const record = recordOf(row);
-            return (
-              record?.["source_id"] === item.sourceId &&
-              record["title"] === item.title &&
-              record["canonical_url"] === item.url
-            );
-          });
-          if (matches.length !== 1) throw new Error("METHOD_DRAFT_SOURCE_CHANGED");
-          const current = recordOf(matches[0]);
-          if (!current) throw new Error("METHOD_DRAFT_RIGHTS_RECHECK_FAILED");
-          const rightsReview = sourceRightsReviewSnapshotSchema.parse({
-            status: current["decision_status"],
-            permittedUses: current["permitted_uses"],
-            restrictions:
-              typeof current["restrictions"] === "string" && current["restrictions"].trim()
-                ? [current["restrictions"]]
-                : [],
-            restrictionsReviewed: current["restrictions_reviewed"],
-            restrictionsSatisfied: current["restrictions_satisfied"],
-            evidenceUrl: current["rights_evidence_url"],
-            reviewerId: current["reviewed_by"],
-            reviewedAt: current["reviewed_at"],
-            validUntil: current["valid_until"],
-          });
-          return { ...item, rightsReview };
+          if (error || !Array.isArray(textRows)) return null;
+          const row = recordOf(textRows[0]);
+          const content = typeof row?.["text_content"] === "string" ? row["text_content"] : "";
+          const url =
+            typeof row?.["origin_url"] === "string" && row["origin_url"]
+              ? row["origin_url"]
+              : meta.fallbackUrl;
+          if (!row || content.trim().length < 40 || !url || !meta.title) return null;
+          return {
+            evidenceId: crypto.randomUUID(),
+            sourceId,
+            title: meta.title.slice(0, 500),
+            url,
+            content: content.slice(0, 20_000),
+            contentKind: "source_page_extract" as const,
+            rightsWaiver: {
+              mode: "owner_waived_catalog" as const,
+              license: typeof row["license"] === "string" ? row["license"] : null,
+            },
+          };
         }),
       );
+      const evidence = evidenceCandidates.filter((item) => item !== null);
+      if (evidence.length === 0) throw new Error("METHOD_DRAFT_NO_AUTHORIZED_TEXT");
 
       const generated = await generateMethodDraft(brief, evidence);
-      const evidenceManifest = evidence.map(
-        ({ content: _content, rightsReview: _rightsReview, ...item }) => item,
-      );
+      const evidenceManifest = evidence.map(({ content: _content, ...item }) => item);
       const { data: savedValue, error: saveError } = await rpc.rpc("gki_record_method_draft_v1", {
         p_brief_id: data.briefId,
         p_draft: generated.draft,
@@ -477,13 +481,11 @@ export const generateMethodDraftForBrief = createServerFn({ method: "POST" })
         draft: generated.draft,
         modelId: generated.modelId,
         promptVersion: generated.promptVersion,
-        evidence: evidence.map(
-          ({ content: _content, rightsReview: _rightsReview, ...item }) => item,
-        ),
+        evidence: evidence.map(({ content: _content, ...item }) => item),
         evidenceStats: {
           found: evidence.length,
-          eligible: retrieval.eligibleSources,
-          unreadable: retrieval.unreadableSources,
+          eligible: withText.size,
+          unreadable: withText.size - evidence.length,
         },
         persisted: typeof savedId === "string" && UUID_PATTERN.test(savedId),
         draftId: typeof savedId === "string" && UUID_PATTERN.test(savedId) ? savedId : null,
@@ -493,4 +495,72 @@ export const generateMethodDraftForBrief = createServerFn({ method: "POST" })
     } catch (error) {
       throw new Error(toMethodDraftFailureToken(error));
     }
+  });
+
+const importSourceCatalogSchema = z
+  .object({
+    domain: z.enum(PROBLEM_DOMAINS),
+    queries: z.array(openAlexQuerySchema).min(1).max(10),
+    perQuery: z.number().int().min(1).max(25).default(10),
+    fullText: z.boolean().default(false),
+  })
+  .strict();
+
+async function downloadPublicText(url: string): Promise<FetchedText | null> {
+  try {
+    const response = await fetch(url, {
+      headers: { Accept: "text/html,text/plain;q=0.9" },
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok) return null;
+    const declared = Number(response.headers.get("content-length") ?? 0);
+    const contentType = response.headers.get("content-type") ?? "";
+    if (declared > 5_000_000) {
+      return { contentType, body: "", byteLength: declared, finalUrl: response.url || url };
+    }
+    const body = await response.text();
+    return { contentType, body, byteLength: body.length, finalUrl: response.url || url };
+  } catch {
+    return null;
+  }
+}
+
+/** Importa obras da OpenAlex para o acervo de fontes (somente owner ativo). */
+export const importSourceCatalogForDomain = createServerFn({ method: "POST" })
+  .middleware(protectedGkiMiddleware)
+  .validator((input: unknown) => importSourceCatalogSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    setPrivateNoStoreHeaders();
+    const { rpc } = getVerifiedContext(context);
+    const apiKey = process.env["OPENALEX_API_KEY"]?.trim();
+    const client = new OpenAlexClient(apiKey ? { apiKey } : {});
+    return importSourceCatalog(
+      {
+        searchWorks: (query, options) => client.searchWorks(query, { perPage: options.perPage }),
+        upsertSources: async (domain, items) => {
+          const { data: rows, error } = await rpc.rpc("gki_upsert_sources_v1", {
+            p_domain: domain,
+            p_items: items as unknown as Json,
+          });
+          if (error || !Array.isArray(rows)) throw new Error("CATALOG_UPSERT_FAILED");
+          return rows.map((row) => ({
+            sourceId: row.out_source_id,
+            recordId: row.out_record_id,
+            inserted: row.out_inserted,
+          }));
+        },
+        fetchText: downloadPublicText,
+        storeText: async (input) => {
+          const { error } = await rpc.rpc("gki_store_source_text_v1", {
+            p_source_id: input.sourceId,
+            p_text: input.text,
+            p_format: input.format,
+            p_license: input.license,
+            p_origin_url: input.originUrl,
+          });
+          if (error) throw new Error("CATALOG_TEXT_FAILED");
+        },
+      },
+      data,
+    );
   });

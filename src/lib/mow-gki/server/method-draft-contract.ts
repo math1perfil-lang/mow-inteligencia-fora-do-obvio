@@ -38,6 +38,14 @@ export const authorizedEvidenceInputSchema = z
       "source_page_extract",
     ]),
     rightsReview: z.unknown(),
+    /** Decisão do owner de usar o acervo sem revisão de direitos por obra; fica registrada no manifesto. */
+    rightsWaiver: z
+      .object({
+        mode: z.literal("owner_waived_catalog"),
+        license: z.string().trim().max(500).nullable(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 
@@ -168,6 +176,18 @@ export function prepareMethodDraftRequest(
   for (const item of evidenceList.data) {
     if (evidenceIds.has(item.evidenceId)) throw new MethodDraftInputError("duplicate_evidence_id");
     evidenceIds.add(item.evidenceId);
+
+    if (item.rightsWaiver) {
+      allowedEvidence.push({
+        evidenceId: item.evidenceId,
+        sourceId: item.sourceId,
+        title: item.title,
+        url: item.url,
+        content: item.content,
+        contentKind: item.contentKind,
+      });
+      continue;
+    }
 
     const review = item.rightsReview as SourceRightsReviewSnapshot;
     const internalAnalysis = evaluateSourceContentUse(

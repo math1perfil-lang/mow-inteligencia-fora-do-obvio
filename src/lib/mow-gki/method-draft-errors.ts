@@ -8,7 +8,7 @@ const SAFE_FAILURE_MESSAGES = {
   catalog_unavailable:
     "O catálogo privado de fontes está indisponível no servidor. A geração não foi concluída.",
   no_authorized_text:
-    "Não foi encontrado texto legível em fontes com autorização vigente para análise e derivação metodológica. Resultados OpenAlex são apenas metadados e não substituem esse conteúdo.",
+    "O acervo ainda não tem fontes com texto completo ligadas a esta dor. Importe fontes com a opção de texto completo no painel do acervo e tente de novo.",
   rights_recheck_failed:
     "Não foi possível revalidar os direitos das fontes. Nenhum rascunho foi gerado.",
   source_changed: "Uma fonte mudou desde a busca. Revise novamente os direitos e tente outra vez.",

@@ -11,7 +11,7 @@ describe("method draft failure messages", () => {
     expect(toMethodDraftFailureToken(error)).toBe(
       `${METHOD_DRAFT_FAILURE_TOKEN_PREFIX}no_authorized_text`,
     );
-    expect(getMethodDraftFailureNotice(error)).toContain("autorização vigente");
+    expect(getMethodDraftFailureNotice(error)).toContain("texto completo");
   });
 
   it("explains that missing WebDev LLM runtime configuration blocks synthesis", () => {

@@ -63,6 +63,34 @@ type GkiDatabase = Omit<Database, "public"> & {
           restrictions_satisfied: boolean;
         }>;
       };
+      gki_search_source_catalog_v1: {
+        Args: { p_search?: string; p_domain?: string | null; p_limit?: number };
+        Returns: Array<{
+          source_id: string;
+          title: string;
+          source_type: string;
+          domain: string | null;
+          authors: string[];
+          publication_year: number | null;
+          doi: string | null;
+          abstract: string | null;
+          open_access_url: string | null;
+          license: string | null;
+          has_full_text: boolean;
+        }>;
+      };
+      gki_get_source_text_v1: {
+        Args: { p_source_id: string };
+        Returns: Array<{
+          source_id: string;
+          title: string;
+          text_content: string;
+          text_format: string;
+          license: string | null;
+          origin_url: string | null;
+          fetched_at: string;
+        }>;
+      };
       gki_upsert_sources_v1: {
         Args: { p_domain: string; p_items: Json };
         Returns: Array<{ out_source_id: string; out_record_id: string; out_inserted: boolean }>;

@@ -29,3 +29,11 @@ O **acervo de fontes**: estende `gki_sources` (área, DOI, ano, idioma, autores,
 - **Teste:** transação desfeita num projeto Supabase vazio, 2026-11-27, com stubs mínimos para as dependências: reimportação sem duplicar, busca por título/resumo, filtro por área, curinga literal, guardar e reler texto, formato inválido e fonte inexistente recusados, não-operador e anônimo negados. Projeto continuou sem tabelas.
 - **Importador não existe ainda:** estas funções só guardam. Falta o código de servidor que busca na OpenAlex (o cliente já existe em `src/lib/mow-gki/server/openalex-client.ts`), traz resumos, preenche as áreas e baixa texto completo.
 - **Texto completo:** o banco aceita até 2 MB por fonte. Quais fontes terão texto e como extrair de PDF é decisão do importador, não do SQL.
+
+## `APPLY_gki_e_acervo.sql` (arquivo único para colar no banco)
+Junta as migrações GKI e do acervo, com trava de segurança no início: aborta se `mow_factory_briefs` ou `mow_factory_is_active_operator()` não existirem, ou se `gki_sources` já existir. Tudo roda numa transação. Abra o SQL Editor do projeto Supabase do site (`cwnuvxmjvmvzqltohhlj`), cole o arquivo e execute.
+
+- **Direitos das fontes:** por decisão do dono, o rascunho metodológico lê o texto guardado no acervo e **não** exige revisão de direitos por obra. A licença registrada acompanha cada evidência (`rightsWaiver: owner_waived_catalog`).
+- **NÃO aplicar no banco real** a migração `20261126000000_method_factory_intake_review.sql`: o `create or replace` pode sobrescrever funções que já funcionam.
+- **Teste:** transação desfeita em projeto vazio, 2026-12-01 (importar, guardar texto, busca com `or` ordenada por relevância, ler texto). Nada persistiu. Não testado no banco real.
+- **Rendimento:** só entra texto completo de páginas HTML/texto abertas; PDFs são ignorados, então muitas fontes ficarão sem texto.

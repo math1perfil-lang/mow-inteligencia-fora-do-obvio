@@ -131,7 +131,11 @@ begin
            or to_tsvector('simple', coalesce(s.title, '') || ' ' || coalesce(s.abstract, ''))
               @@ websearch_to_tsquery('simple', p_search)
            or s.title ilike '%' || replace(replace(replace(p_search, '\', '\\'), '%', '\%'), '_', '\_') || '%')
-    order by s.publication_year desc nulls last, s.title
+    order by
+      case when coalesce(p_search, '') = '' then 0 else ts_rank(
+        to_tsvector('simple', coalesce(s.title, '') || ' ' || coalesce(s.abstract, '')),
+        websearch_to_tsquery('simple', p_search)) end desc,
+      s.publication_year desc nulls last, s.title
     limit least(greatest(coalesce(p_limit, 25), 1), 50);
 end;
 $$;

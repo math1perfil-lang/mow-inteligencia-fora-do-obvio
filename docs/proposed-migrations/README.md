@@ -30,10 +30,12 @@ O **acervo de fontes**: estende `gki_sources` (área, DOI, ano, idioma, autores,
 - **Importador não existe ainda:** estas funções só guardam. Falta o código de servidor que busca na OpenAlex (o cliente já existe em `src/lib/mow-gki/server/openalex-client.ts`), traz resumos, preenche as áreas e baixa texto completo.
 - **Texto completo:** o banco aceita até 2 MB por fonte. Quais fontes terão texto e como extrair de PDF é decisão do importador, não do SQL.
 
-## `APPLY_gki_e_acervo.sql` (arquivo único para colar no banco)
-Junta as migrações GKI e do acervo, com trava de segurança no início: aborta se `mow_factory_briefs` ou `mow_factory_is_active_operator()` não existirem, ou se `gki_sources` já existir. Tudo roda numa transação. Abra o SQL Editor do projeto Supabase do site (`cwnuvxmjvmvzqltohhlj`), cole o arquivo e execute.
+## `APPLY_acervo_method_factory.sql` (arquivo único para colar no banco real)
+Escrito a partir da estrutura **real** do banco do app (schema `method_factory`, conferida por consultas em 2026-12-01). O banco já tem as tabelas de pesquisa (`research_runs`, `research_run_sources`, `source_rights_reviews`...) e as funções `gki_*` de pesquisa/reserva, além de `mow_factory_*` (inclusive `approve_method_version` e `attach_completed_research`). Faltavam: `gki_search_source_rights_reviews_v1`, `gki_record_source_rights_review_v1`, `gki_record_method_draft_v1` e todo o acervo.
 
-- **Direitos das fontes:** por decisão do dono, o rascunho metodológico lê o texto guardado no acervo e **não** exige revisão de direitos por obra. A licença registrada acompanha cada evidência (`rightsWaiver: owner_waived_catalog`).
-- **NÃO aplicar no banco real** a migração `20261126000000_method_factory_intake_review.sql`: o `create or replace` pode sobrescrever funções que já funcionam.
-- **Teste:** transação desfeita em projeto vazio, 2026-12-01 (importar, guardar texto, busca com `or` ordenada por relevância, ler texto). Nada persistiu. Não testado no banco real.
-- **Rendimento:** só entra texto completo de páginas HTML/texto abertas; PDFs são ignorados, então muitas fontes ficarão sem texto.
+O arquivo só **cria** tabelas novas (`method_factory.catalog_sources`, `catalog_source_texts`, `method_drafts`) e 5 funções em `public` (`gki_upsert_sources_v1`, `gki_store_source_text_v1`, `gki_get_source_text_v1`, `gki_search_source_catalog_v1`, `gki_record_method_draft_v1`). Não toca em `knowledge_sources` nem em funções existentes; aborta sem mudar nada se algo já existir.
+
+- **Direitos das fontes:** por decisão do dono, o rascunho lê o texto do acervo sem revisão de direitos por obra; a licença acompanha cada evidência.
+- **Teste:** transação desfeita em projeto vazio com stubs da estrutura real, 2026-12-01 (importar, reimportar sem duplicar, busca `or` ordenada, texto, gravar rascunho, brief inexistente, não-operador e anônimo negados). Nada persistiu. Não rodado no banco real.
+- **Não aplicar** `APPLY_gki_e_acervo.sql` (removido) nem `20261126…intake_review.sql` / `20261127…gki.sql` no banco real: foram escritos para um schema `public` hipotético e criariam estruturas paralelas.
+- **Rendimento:** só entra texto completo de páginas HTML/texto abertas; PDFs são ignorados.

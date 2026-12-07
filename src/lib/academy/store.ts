@@ -4,6 +4,7 @@ import { AREA_BY_ID } from "./areas";
 import { MODULES } from "./course";
 import { m1Progress, type M1State } from "./modulo1-logic";
 import { rhProgress, type RhState } from "./rh1-logic";
+import { rh3Progress, type Rh3State } from "./rh3-logic";
 
 export type Level = "iniciante" | "intermediario" | "avancado";
 export type PromptStatus = "rascunho" | "em teste" | "aprovado" | "arquivado";
@@ -74,6 +75,7 @@ export interface AcademyState {
   m1?: M1State;
   /** Trilha RH e Gestão de Pessoas — Módulo 1 (namespace próprio, separado do Módulo 1 genérico). */
   rh1?: RhState;
+  rh3?: Rh3State;
   profile?: Profile;
   /** taskId -> pontos (0 a 100) */
   done: Record<string, number>;
@@ -168,6 +170,18 @@ export function effectiveArea(s: AcademyState): AreaId | undefined {
 
 export function moduleProgress(n: number, s: AcademyState) {
   const m = MODULES[n]!;
+  if (n === 3 && effectiveArea(s) === "rh") {
+    const p = rh3Progress(s.rh3 ?? undefined);
+    return {
+      tasks: 0,
+      checks: 0,
+      deliverable: p.complete,
+      total: 8,
+      doneUnits: p.doneUnits,
+      complete: p.complete,
+      percent: p.percent,
+    };
+  }
   if (n === 1 && effectiveArea(s) === "rh") {
     const p = rhProgress(s.rh1);
     return {

@@ -16,6 +16,7 @@ import { Route as MethodFactoryRouteImport } from './routes/method-factory'
 import { Route as AcademyIndexRouteImport } from './routes/academy.index'
 import { Route as AcademyApostilaModulo1RouteImport } from './routes/academy.apostila-modulo-1'
 import { Route as AcademyApostilaRh1RouteImport } from './routes/academy.apostila-rh-1'
+import { Route as AcademyApostilaRh3RouteImport } from './routes/academy.apostila-rh-3'
 import { Route as AcademyBibliotecaRouteImport } from './routes/academy.biblioteca'
 import { Route as AcademyCertificadoRouteImport } from './routes/academy.certificado'
 import { Route as AcademyDiagnosticoRouteImport } from './routes/academy.diagnostico'
@@ -70,6 +71,11 @@ const AcademyApostilaModulo1Route = AcademyApostilaModulo1RouteImport.update({
 const AcademyApostilaRh1Route = AcademyApostilaRh1RouteImport.update({
   id: '/apostila-rh-1',
   path: '/apostila-rh-1',
+  getParentRoute: () => AcademyRoute,
+} as any)
+const AcademyApostilaRh3Route = AcademyApostilaRh3RouteImport.update({
+  id: '/apostila-rh-3',
+  path: '/apostila-rh-3',
   getParentRoute: () => AcademyRoute,
 } as any)
 const AcademyBibliotecaRoute = AcademyBibliotecaRouteImport.update({
@@ -182,6 +188,7 @@ export interface FileRoutesByFullPath {
   '/method-factory': typeof MethodFactoryRouteWithChildren
   '/academy/apostila-modulo-1': typeof AcademyApostilaModulo1Route
   '/academy/apostila-rh-1': typeof AcademyApostilaRh1Route
+  '/academy/apostila-rh-3': typeof AcademyApostilaRh3Route
   '/academy/biblioteca': typeof AcademyBibliotecaRoute
   '/academy/certificado': typeof AcademyCertificadoRoute
   '/academy/diagnostico': typeof AcademyDiagnosticoRoute
@@ -208,6 +215,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/academy/apostila-modulo-1': typeof AcademyApostilaModulo1Route
   '/academy/apostila-rh-1': typeof AcademyApostilaRh1Route
+  '/academy/apostila-rh-3': typeof AcademyApostilaRh3Route
   '/academy/biblioteca': typeof AcademyBibliotecaRoute
   '/academy/certificado': typeof AcademyCertificadoRoute
   '/academy/diagnostico': typeof AcademyDiagnosticoRoute
@@ -238,6 +246,7 @@ export interface FileRoutesById {
   '/method-factory': typeof MethodFactoryRouteWithChildren
   '/academy/apostila-modulo-1': typeof AcademyApostilaModulo1Route
   '/academy/apostila-rh-1': typeof AcademyApostilaRh1Route
+  '/academy/apostila-rh-3': typeof AcademyApostilaRh3Route
   '/academy/biblioteca': typeof AcademyBibliotecaRoute
   '/academy/certificado': typeof AcademyCertificadoRoute
   '/academy/diagnostico': typeof AcademyDiagnosticoRoute
@@ -269,6 +278,7 @@ export interface FileRouteTypes {
     | '/method-factory'
     | '/academy/apostila-modulo-1'
     | '/academy/apostila-rh-1'
+    | '/academy/apostila-rh-3'
     | '/academy/biblioteca'
     | '/academy/certificado'
     | '/academy/diagnostico'
@@ -295,6 +305,7 @@ export interface FileRouteTypes {
     | '/'
     | '/academy/apostila-modulo-1'
     | '/academy/apostila-rh-1'
+    | '/academy/apostila-rh-3'
     | '/academy/biblioteca'
     | '/academy/certificado'
     | '/academy/diagnostico'
@@ -324,6 +335,7 @@ export interface FileRouteTypes {
     | '/method-factory'
     | '/academy/apostila-modulo-1'
     | '/academy/apostila-rh-1'
+    | '/academy/apostila-rh-3'
     | '/academy/biblioteca'
     | '/academy/certificado'
     | '/academy/diagnostico'
@@ -403,6 +415,13 @@ declare module '@tanstack/react-router' {
       path: '/apostila-rh-1'
       fullPath: '/academy/apostila-rh-1'
       preLoaderRoute: typeof AcademyApostilaRh1RouteImport
+      parentRoute: typeof AcademyRoute
+    }
+    '/academy/apostila-rh-3': {
+      id: '/academy/apostila-rh-3'
+      path: '/apostila-rh-3'
+      fullPath: '/academy/apostila-rh-3'
+      preLoaderRoute: typeof AcademyApostilaRh3RouteImport
       parentRoute: typeof AcademyRoute
     }
     '/academy/biblioteca': {
@@ -551,6 +570,7 @@ declare module '@tanstack/react-router' {
 interface AcademyRouteChildren {
   AcademyApostilaModulo1Route: typeof AcademyApostilaModulo1Route
   AcademyApostilaRh1Route: typeof AcademyApostilaRh1Route
+  AcademyApostilaRh3Route: typeof AcademyApostilaRh3Route
   AcademyBibliotecaRoute: typeof AcademyBibliotecaRoute
   AcademyCertificadoRoute: typeof AcademyCertificadoRoute
   AcademyDiagnosticoRoute: typeof AcademyDiagnosticoRoute
@@ -564,6 +584,7 @@ interface AcademyRouteChildren {
 const AcademyRouteChildren: AcademyRouteChildren = {
   AcademyApostilaModulo1Route: AcademyApostilaModulo1Route,
   AcademyApostilaRh1Route: AcademyApostilaRh1Route,
+  AcademyApostilaRh3Route: AcademyApostilaRh3Route,
   AcademyBibliotecaRoute: AcademyBibliotecaRoute,
   AcademyCertificadoRoute: AcademyCertificadoRoute,
   AcademyDiagnosticoRoute: AcademyDiagnosticoRoute,

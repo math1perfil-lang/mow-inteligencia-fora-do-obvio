@@ -1,6 +1,7 @@
 import { Link, Navigate, createFileRoute } from "@tanstack/react-router";
 import { Module1 } from "@/components/academy/Module1";
 import { RhModule1 } from "@/components/academy/RhModule1";
+import { RhModule3 } from "@/components/academy/RhModule3";
 import { GovernanceRules } from "@/components/academy/GovernanceRules";
 import { TaskRunner } from "@/components/academy/TaskRunner";
 import { Textarea } from "@/components/ui/textarea";
@@ -57,6 +58,7 @@ function WeekPage() {
     );
   }
   if (idx === 1) return effectiveArea(state) === "rh" ? <RhModule1 /> : <Module1 />;
+  if (idx === 3 && effectiveArea(state) === "rh") return <RhModule3 />;
   const area = AREA_BY_ID[state.profile.area];
   const pr = moduleProgress(idx, state);
   const nextOpen = idx < MODULES.length - 1;
